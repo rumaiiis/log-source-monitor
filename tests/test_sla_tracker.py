@@ -25,7 +25,7 @@ def _make_records(count=24, events_per=500, gap_minutes=60, start=None):
 
 
 def test_check_sla_healthy():
-    records = _make_records(count=24, events_per=500)
+    records = _make_records(count=96, events_per=500, gap_minutes=15)
     result = check_sla("firewall-logs", records)
     assert result.compliant
     assert result.grade in ("A", "B")
