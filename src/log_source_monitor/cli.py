@@ -20,6 +20,7 @@ from log_source_monitor.models import (
 )
 from log_source_monitor.notifier import NotificationConfig, send_notification
 from log_source_monitor.reporter import write_html_report
+from log_source_monitor.sla_tracker import SLATarget, check_sla, format_sla_report
 from log_source_monitor.storage import MetricStore
 
 
@@ -234,6 +235,32 @@ def cmd_score(args: argparse.Namespace) -> None:
     store.close()
 
 
+def cmd_sla(args: argparse.Namespace) -> None:
+    """Check SLA compliance for all sources."""
+    store = _get_store(args)
+    sources = store.get_sources()
+
+    if not sources:
+        print("No sources in database. Run 'collect --mock' first.")
+        store.close()
+        return
+
+    target = SLATarget(
+        uptime_pct=args.uptime,
+        min_events_per_hour=args.min_volume,
+        max_gap_minutes=args.max_gap,
+    )
+
+    results = []
+    for source in sources:
+        records = store.get_volume_history(source.name)
+        result = check_sla(source.name, records, target=target, window_hours=args.window)
+        results.append(result)
+
+    print(format_sla_report(results))
+    store.close()
+
+
 def _maybe_notify(args: argparse.Namespace, alerts: list) -> None:
     webhook = getattr(args, "webhook", None)
     if not webhook:
@@ -328,6 +355,12 @@ examples:
 
     sub.add_parser("score", help="Compute aggregate health score")
 
+    sla_p = sub.add_parser("sla", help="Check SLA compliance for all sources")
+    sla_p.add_argument("--uptime", type=float, default=99.5, help="Target uptime %% (default: 99.5)")
+    sla_p.add_argument("--min-volume", type=int, default=100, help="Min events per hour (default: 100)")
+    sla_p.add_argument("--max-gap", type=float, default=30.0, help="Max gap in minutes (default: 30)")
+    sla_p.add_argument("--window", type=int, default=24, help="Lookback window in hours (default: 24)")
+
     clear_p = sub.add_parser("clear", help="Clear stored data")
     clear_p.add_argument("--source", help="Clear a specific source")
 
@@ -346,6 +379,7 @@ examples:
         "deps": cmd_deps,
         "forecast": cmd_forecast,
         "score": cmd_score,
+        "sla": cmd_sla,
         "clear": cmd_clear,
     }
 
