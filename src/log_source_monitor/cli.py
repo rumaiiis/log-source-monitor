@@ -171,13 +171,39 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         prog="log-monitor",
         description="SIEM log source health monitor",
-        epilog="""examples:
-  log-monitor collect --mock                   Ingest synthetic log source data
-  log-monitor collect --mock --inject-anomaly syslog  Inject volume spike on syslog
-  log-monitor analyze                          Run health checks on all sources
-  log-monitor report                           Generate HTML health dashboard
-  log-monitor status                           Quick overview of all sources""",
         formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""\
+examples:
+  # Collect mock telemetry data for testing
+  log-monitor collect --mock
+
+  # Collect 48 hours of mock data with a reproducible seed
+  log-monitor collect --mock --hours 48 --seed 12345
+
+  # Inject a volume anomaly into a specific source for testing
+  log-monitor collect --mock --inject-anomaly firewall-prod-01
+
+  # Inject an ingestion gap to simulate a silent source
+  log-monitor collect --mock --inject-gap dns-resolver-03
+
+  # Run health analysis on all monitored sources
+  log-monitor analyze
+
+  # Generate an HTML health report for the SOC team
+  log-monitor report -o ./reports
+
+  # Show a quick status table of all sources
+  log-monitor status
+
+  # Clear all stored metrics and start fresh
+  log-monitor clear
+
+  # Clear data for a single source
+  log-monitor clear --source firewall-prod-01
+
+  # Use a custom database path
+  log-monitor --db ./data/metrics.db analyze
+""",
     )
     parser.add_argument("--db", default=None, help="Database path")
     parser.add_argument("-o", "--output", default="./output", help="Output directory")
