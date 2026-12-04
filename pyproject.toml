@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "log-source-monitor"
+version = "0.1.0"
+description = "SIEM log source health monitor with volume anomaly detection, gap analysis, and format drift tracking"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Rumais PP"}]
+dependencies = []
+
+[project.scripts]
+log-monitor = "log_source_monitor.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0", "pytest-cov"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
