@@ -1,0 +1,36 @@
+$ log-monitor collect --mock
+
+Collecting metrics from mock SIEM connector...
+  fw-paloalto-01        4,218 events    OK
+  edr-crowdstrike-01    12,847 events   OK
+  dc-windows-01         8,933 events    OK
+  proxy-zscaler-01      22,105 events   OK
+  mail-exchange-01      1,204 events    OK
+  waf-cloudflare-01     6,891 events    OK
+  vpn-globalprotect-01  0 events        STALE
+
+Stored 7 source snapshots.
+
+---
+
+$ log-monitor check --db logmon.db
+
+Log Source Health Check
+=======================
+  fw-paloalto-01        HEALTHY   volume normal, schema stable
+  edr-crowdstrike-01    HEALTHY   volume normal, schema stable
+  dc-windows-01         WARNING   volume spike (+2.4 std dev above baseline)
+  proxy-zscaler-01      HEALTHY   volume normal, schema stable
+  mail-exchange-01      WARNING   volume drop (-1.8 std dev below baseline)
+  waf-cloudflare-01     HEALTHY   volume normal, schema stable
+  vpn-globalprotect-01  CRITICAL  no data received in 48h (threshold: 24h)
+
+Alerts
+------
+  [CRITICAL] vpn-globalprotect-01: ingestion gap, last seen 2026-12-02T10:14:22Z
+  [WARNING]  dc-windows-01: volume anomaly, z-score=2.41 (threshold: 2.0)
+  [WARNING]  mail-exchange-01: volume anomaly, z-score=-1.83 (threshold: -1.5)
+
+Summary: 7 sources, 4 healthy, 2 warning, 1 critical
+
+Report written to: ./output/health-report.html
