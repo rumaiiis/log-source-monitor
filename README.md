@@ -64,6 +64,14 @@ log-monitor status
 log-monitor clear
 ```
 
+
+## Docker
+
+```bash
+docker build -t rumaiiis/log-source-monitor .
+docker run --rm rumaiiis/log-source-monitor --help
+```
+
 ## Mock sources
 
 Included for demo and testing. All hostnames use `.test` domains.
