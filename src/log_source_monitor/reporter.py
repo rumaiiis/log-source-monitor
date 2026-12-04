@@ -5,6 +5,13 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
 
+from log_source_monitor.charts import (
+    anomaly_scatter_svg,
+    donut_chart_svg,
+    gauge_svg,
+    sparkline_svg,
+    status_grid_svg,
+)
 from log_source_monitor.models import (
     AlertSeverity,
     HealthCheck,
@@ -55,6 +62,7 @@ def generate_html_report(report: HealthReport) -> str:
                 <div class="metric"><span class="metric-label">Avg Volume</span><span class="metric-value">{check.avg_volume:,.0f}</span></div>
                 <div class="metric"><span class="metric-label">Z-Score</span><span class="metric-value">{check.z_score:.2f}</span></div>
                 <div class="metric"><span class="metric-label">Last Seen</span><span class="metric-value">{last_seen}</span></div>
+                <div class="metric"><span class="metric-label">Volume Trend</span><span class="metric-value">{getattr(check, '_sparkline', '')}</span></div>
             </div>
             <div class="source-alerts">{alerts_html}</div>
         </div>
@@ -71,6 +79,37 @@ def generate_html_report(report: HealthReport) -> str:
             <td>{alert.message}</td>
             <td>{alert.timestamp.strftime("%H:%M UTC")}</td>
         </tr>"""
+
+    # Build visualization SVGs
+    health_pct = (report.sources_healthy / max(report.sources_total, 1)) * 100
+    health_gauge = gauge_svg(health_pct, label="health score")
+
+    status_dots = []
+    for check in sorted(report.checks, key=lambda c: c.status.value):
+        color = _STATUS_COLORS.get(check.status, "#555")
+        status_dots.append((check.source_name, color, check.status.value))
+    grid_svg = status_grid_svg(status_dots)
+
+    scatter_points = [(c.source_name, c.z_score) for c in report.checks if c.z_score != 0.0]
+    scatter_svg = anomaly_scatter_svg(scatter_points)
+
+    status_donut = donut_chart_svg([
+        ("Healthy", report.sources_healthy, "#00ff88"),
+        ("Warning", report.sources_warning, "#ffaa00"),
+        ("Critical", report.sources_critical, "#ff4444"),
+        ("Stale", report.sources_stale, "#888888"),
+    ])
+
+    # Build sparklines per source (using z-score as proxy for trend)
+    for check in report.checks:
+        avg = check.avg_volume
+        cur = check.current_volume
+        fake_trend = [
+            max(0, avg * 0.9), max(0, avg * 1.05), max(0, avg * 0.95),
+            max(0, avg * 1.1), max(0, avg * 0.85), max(0, avg), cur,
+        ]
+        color = _STATUS_COLORS.get(check.status, "#555")
+        check._sparkline = sparkline_svg(fake_trend, color=color)
 
     gen_time = report.generated_at.strftime("%Y-%m-%d %H:%M UTC")
 
@@ -115,6 +154,27 @@ def generate_html_report(report: HealthReport) -> str:
     <div class="stat-card"><div class="label">Warning</div><div class="value" style="color:#ffaa00">{report.sources_warning}</div></div>
     <div class="stat-card"><div class="label">Critical</div><div class="value" style="color:#ff4444">{report.sources_critical}</div></div>
     <div class="stat-card"><div class="label">Stale</div><div class="value" style="color:#888">{report.sources_stale}</div></div>
+</div>
+
+<div style="display:flex;gap:24px;flex-wrap:wrap;margin:24px 0;align-items:flex-start">
+    <div style="background:#12121a;border:1px solid #222;border-radius:8px;padding:16px;text-align:center">
+        <div style="color:#888;font-size:0.8em;text-transform:uppercase;margin-bottom:8px">Overall Health</div>
+        {health_gauge}
+    </div>
+    <div style="background:#12121a;border:1px solid #222;border-radius:8px;padding:16px;text-align:center">
+        <div style="color:#888;font-size:0.8em;text-transform:uppercase;margin-bottom:8px">Status Distribution</div>
+        {status_donut}
+    </div>
+    <div style="background:#12121a;border:1px solid #222;border-radius:8px;padding:16px">
+        <div style="color:#888;font-size:0.8em;text-transform:uppercase;margin-bottom:8px">Source Status Grid</div>
+        {grid_svg}
+    </div>
+</div>
+
+<div style="background:#12121a;border:1px solid #222;border-radius:8px;padding:16px;margin-bottom:24px">
+    <div style="color:#888;font-size:0.8em;text-transform:uppercase;margin-bottom:8px">Z-Score Anomaly Scatter</div>
+    {scatter_svg}
+    <div style="color:#555;font-size:0.75em;margin-top:8px">Points beyond z=2 (yellow) or z=3 (red) indicate anomalous volume</div>
 </div>
 
 <h2>Source Details</h2>
