@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/rumaiiis/log-source-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/rumaiiis/log-source-monitor/actions/workflows/ci.yml)
 
+![Python](https://img.shields.io/badge/python-3.9%2B-blue?style=flat-square) ![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)
+
 Your Sigma rules don't fire if the data stops flowing. A firewall that silently drops off, an EDR agent with a volume spike it shouldn't have, a cloud source that changes its schema overnight -- any of these can blind your SOC without a single alert.
 
 This tool watches your SIEM log sources and tells you when something's wrong.
@@ -112,6 +114,7 @@ class SplunkConnector(SIEMConnector):
 
 - [sentinel-coverage-dashboard](https://github.com/rumaiiis/sentinel-coverage-dashboard) -- detection coverage and gap analysis for Sentinel
 - [soc-metrics-tracker](https://github.com/rumaiiis/soc-metrics-tracker) -- SOC performance metrics (MTTD, MTTR, FP rate)
+- [honeypot-logger](https://github.com/rumaiiis/honeypot-logger) -- honeypot with SSH, HTTP, SMB listeners
 
 ## Author
 
