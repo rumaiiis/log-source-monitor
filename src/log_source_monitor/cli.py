@@ -10,11 +10,15 @@ from datetime import datetime, timezone
 from log_source_monitor.analyzer import run_health_check
 from log_source_monitor.alerts import filter_alerts, sort_alerts, summarize_alerts
 from log_source_monitor.collector import MockCollector
+from log_source_monitor.dependency_map import build_dependency_map, print_dependency_map
+from log_source_monitor.forecast import forecast_storage, print_forecasts
+from log_source_monitor.health_score import compute_health_score, print_health_score
 from log_source_monitor.models import (
     AlertSeverity,
     HealthReport,
     SourceStatus,
 )
+from log_source_monitor.notifier import NotificationConfig, send_notification
 from log_source_monitor.reporter import write_html_report
 from log_source_monitor.storage import MetricStore
 
@@ -90,6 +94,7 @@ def cmd_analyze(args: argparse.Namespace) -> None:
         for alert_type, count in summarize_alerts(all_alerts).items():
             print(f"  {alert_type}: {count}")
 
+    _maybe_notify(args, all_alerts)
     store.close()
 
 
@@ -167,6 +172,81 @@ def cmd_clear(args: argparse.Namespace) -> None:
     store.close()
 
 
+def cmd_deps(args: argparse.Namespace) -> None:
+    """Show log source dependency map against SIEM detection rules."""
+    store = _get_store(args)
+    sources = store.get_sources()
+
+    if not sources:
+        print("No sources in database. Run 'collect --mock' first.")
+        store.close()
+        return
+
+    source_names = [s.name for s in sources]
+    dep_map = build_dependency_map(source_names)
+    print_dependency_map(dep_map)
+    store.close()
+
+
+def cmd_forecast(args: argparse.Namespace) -> None:
+    """Forecast storage usage for each log source."""
+    store = _get_store(args)
+    sources = store.get_sources()
+
+    if not sources:
+        print("No sources in database. Run 'collect --mock' first.")
+        store.close()
+        return
+
+    forecasts = []
+    for source in sources:
+        records = store.get_volume_history(source.name)
+        fc = forecast_storage(
+            source.name,
+            records,
+            limit_gb=args.limit_gb,
+        )
+        forecasts.append(fc)
+
+    print_forecasts(forecasts)
+    store.close()
+
+
+def cmd_score(args: argparse.Namespace) -> None:
+    """Compute aggregate health score across all sources."""
+    store = _get_store(args)
+    sources = store.get_sources()
+    now = datetime.now(timezone.utc)
+
+    if not sources:
+        print("No sources in database. Run 'collect --mock' first.")
+        store.close()
+        return
+
+    checks = []
+    for source in sources:
+        records = store.get_volume_history(source.name)
+        check = run_health_check(source, records, now)
+        checks.append(check)
+
+    result = compute_health_score(checks)
+    print_health_score(result)
+    store.close()
+
+
+def _maybe_notify(args: argparse.Namespace, alerts: list) -> None:
+    webhook = getattr(args, "webhook", None)
+    if not webhook:
+        return
+
+    config = NotificationConfig(
+        webhook_url=webhook,
+        min_severity=AlertSeverity.WARNING,
+        dry_run=getattr(args, "dry_run", False),
+    )
+    send_notification(alerts, config)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="log-monitor",
@@ -201,6 +281,21 @@ examples:
   # Clear data for a single source
   log-monitor clear --source firewall-prod-01
 
+  # Show which SIEM detection rules depend on each source
+  log-monitor deps
+
+  # Forecast storage usage with a 1TB limit
+  log-monitor forecast --limit-gb 1000
+
+  # Compute aggregate health score for all sources
+  log-monitor score
+
+  # Analyze with Slack webhook notifications
+  log-monitor analyze --webhook https://hooks.slack.com/services/T00/B00/xxx
+
+  # Dry-run notification to test webhook payload
+  log-monitor analyze --webhook https://example.test/hook --dry-run
+
   # Use a custom database path
   log-monitor --db ./data/metrics.db analyze
 """,
@@ -219,9 +314,19 @@ examples:
     collect_p.add_argument("--inject-gap", default=None, help="Source name to inject ingestion gap")
     collect_p.add_argument("--inject-drift", default=None, help="Source name to inject format drift")
 
-    sub.add_parser("analyze", help="Run health checks on all sources")
+    analyze_p = sub.add_parser("analyze", help="Run health checks on all sources")
+    analyze_p.add_argument("--webhook", default=None, help="Webhook URL for alert notifications (Slack or generic)")
+    analyze_p.add_argument("--dry-run", action="store_true", help="Log notification payload without sending")
+
     sub.add_parser("report", help="Generate HTML health report")
     sub.add_parser("status", help="Show source status summary")
+
+    sub.add_parser("deps", help="Show SIEM rule dependency map per source")
+
+    forecast_p = sub.add_parser("forecast", help="Forecast storage usage per source")
+    forecast_p.add_argument("--limit-gb", type=float, default=500.0, help="Storage limit in GB (default: 500)")
+
+    sub.add_parser("score", help="Compute aggregate health score")
 
     clear_p = sub.add_parser("clear", help="Clear stored data")
     clear_p.add_argument("--source", help="Clear a specific source")
@@ -238,6 +343,9 @@ examples:
         "analyze": cmd_analyze,
         "report": cmd_report,
         "status": cmd_status,
+        "deps": cmd_deps,
+        "forecast": cmd_forecast,
+        "score": cmd_score,
         "clear": cmd_clear,
     }
 
