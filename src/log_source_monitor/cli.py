@@ -171,6 +171,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         prog="log-monitor",
         description="SIEM log source health monitor",
+        epilog="""examples:
+  log-monitor collect --mock                   Ingest synthetic log source data
+  log-monitor collect --mock --inject-anomaly syslog  Inject volume spike on syslog
+  log-monitor analyze                          Run health checks on all sources
+  log-monitor report                           Generate HTML health dashboard
+  log-monitor status                           Quick overview of all sources""",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--db", default=None, help="Database path")
     parser.add_argument("-o", "--output", default="./output", help="Output directory")
