@@ -7,9 +7,23 @@ name = "log-source-monitor"
 version = "0.1.0"
 description = "SIEM log source health monitor with volume anomaly detection, gap analysis, and format drift tracking"
 requires-python = ">=3.10"
+readme = "README.md"
 license = {text = "MIT"}
 authors = [{name = "Rumais PP"}]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Information Technology",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/rumaiiis/log-source-monitor"
+Repository = "https://github.com/rumaiiis/log-source-monitor"
+Documentation = "https://rumaiiis.github.io/log-source-monitor"
+Issues = "https://github.com/rumaiiis/log-source-monitor/issues"
 
 [project.scripts]
 log-monitor = "log_source_monitor.cli:main"
